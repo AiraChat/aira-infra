@@ -1,0 +1,38 @@
+# systemd unit for the Aira API (FastAPI / uvicorn).
+#
+# Install:
+#   cp systemd/aira-api.service     /etc/systemd/system/aira-api.service
+#   cp systemd/aira-api.env.example /opt/aira/aira-api.env   # then fill it in
+#   systemctl daemon-reload && systemctl enable --now aira-api
+#
+# Paths below assume the app is deployed at /opt/aira with a venv at
+# /opt/aira/apps/api/.venv. Adjust WorkingDirectory / ExecStart to taste —
+# the service name and paths are deliberately generic.
+
+[Unit]
+Description=Aira API (FastAPI/uvicorn)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=aira
+WorkingDirectory=/opt/aira/apps/api
+EnvironmentFile=/opt/aira/aira-api.env
+# WEB_CONCURRENCY (from the EnvironmentFile) controls the worker count.
+ExecStart=/opt/aira/apps/api/.venv/bin/uvicorn iranchatbot.main:app \
+    --host 0.0.0.0 --port 8000 \
+    --workers ${WEB_CONCURRENCY} \
+    --proxy-headers --forwarded-allow-ips='*'
+Restart=on-failure
+RestartSec=5s
+StandardOutput=journal
+StandardError=journal
+
+# Light sandboxing.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=false
+
+[Install]
+WantedBy=multi-user.target

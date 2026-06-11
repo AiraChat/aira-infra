@@ -1,0 +1,126 @@
+# ──────────────────────────────────────────────────────────────────────────
+# Aira Infra — PRODUCTION stack (templated reference)
+#
+# Hardened data plane for an Aira origin host: healthchecks, restart policies,
+# named volumes, Postgres backups volume, and the nginx edge built from this
+# repo's nginx/ templates.
+#
+# Usage:  cp .env.example .env  &&  docker compose -f docker-compose.prod.example.yml up -d
+#
+# Secrets come from .env (gitignored). The API image (Dockerfile.prod) is built
+# in the application repo, not here — reference it via `image:` or a build
+# context pointing at your checkout.
+# ──────────────────────────────────────────────────────────────────────────
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: aira
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./backups/postgres:/backups
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server /usr/local/etc/redis/redis.conf
+    volumes:
+      - redis-data:/data
+      - ./redis.conf:/usr/local/etc/redis/redis.conf:ro
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    restart: unless-stopped
+
+  minio:
+    image: minio/minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    volumes:
+      - miniodata:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    restart: unless-stopped
+
+  api:
+    # Built in the application repo as Dockerfile.prod. Reference your image:
+    #   image: ghcr.io/airachat/aira-api:latest
+    # or a build context pointing at your checkout.
+    image: aira/api:prod
+    environment:
+      ICB_DATABASE_URL: ${ICB_DATABASE_URL}
+      ICB_REDIS_URL: ${ICB_REDIS_URL}
+      ICB_JWT_SECRET: ${ICB_JWT_SECRET}
+      ICB_MINIO_ENDPOINT: ${ICB_MINIO_ENDPOINT}
+      ICB_MINIO_ACCESS_KEY: ${ICB_MINIO_ACCESS_KEY:-minioadmin}
+      ICB_MINIO_SECRET_KEY: ${ICB_MINIO_SECRET_KEY:-minioadmin}
+      ICB_OPENAI_API_KEY: ${ICB_OPENAI_API_KEY}
+      ICB_OPENROUTER_API_KEY: ${ICB_OPENROUTER_API_KEY:-}
+      ICB_ANTHROPIC_API_KEY: ${ICB_ANTHROPIC_API_KEY:-}
+      ICB_IMAGE_GENERATION_PROVIDER: ${ICB_IMAGE_GENERATION_PROVIDER:-openrouter}
+      ICB_GATEWAY_URL: ${ICB_GATEWAY_URL}
+      ICB_GATEWAY_SECRET: ${ICB_GATEWAY_SECRET}
+      ICB_SENTRY_DSN: ${ICB_SENTRY_DSN:-}
+      ICB_APP_ENV: ${ICB_APP_ENV:-production}
+      ICB_KAVENEGAR_API_KEY: ${ICB_KAVENEGAR_API_KEY:-}
+      ICB_CORS_ORIGINS: ${ICB_CORS_ORIGINS:-["https://app.airachat.ir","https://airachat.ir"]}
+      ICB_VERTEX_PROJECT_ID: ${ICB_VERTEX_PROJECT_ID:-}
+      ICB_VERTEX_REGION: ${ICB_VERTEX_REGION:-europe-west1}
+      GOOGLE_APPLICATION_CREDENTIALS: /app/gcloud-adc.json
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
+      # Geo-block-aware egress (see docs/geo-routing.md).
+      HTTPS_PROXY: ${HTTPS_PROXY:-}
+      HTTP_PROXY: ${HTTP_PROXY:-}
+      NO_PROXY: ${NO_PROXY:-localhost,127.0.0.1,postgres,redis,minio,payment-gw}
+    volumes:
+      # Provide your own Google ADC file if you use Vertex routes. It is
+      # gitignored — never commit real credentials.
+      - ./gcloud-adc.json:/app/gcloud-adc.json:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+
+  nginx:
+    # The edge. Build a small image that copies nginx/ into /etc/nginx and
+    # mounts your origin TLS cert at /etc/nginx/ssl (see docs/tls.md).
+    build:
+      context: .
+      dockerfile: nginx/Dockerfile
+    ports:
+      - "${LISTEN_PORT:-80}:80"
+      - "443:443"
+    volumes:
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  redis-data:
+  miniodata:

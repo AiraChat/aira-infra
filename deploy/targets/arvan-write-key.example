@@ -1,0 +1,9 @@
+# ArvanCloud CDN *write* API key — used to purge the CDN cache after a deploy
+# (see deploy/arvan-purge.example.sh).
+#
+# Setup: copy this file to deploy/targets/arvan-write-key (gitignored) and put
+# the real WRITE key on its own line. (Or set the ARVAN_API_KEY env var, which
+# takes priority.)
+#
+# First non-comment, non-blank line is used as the key:
+00000000-0000-0000-0000-000000000000

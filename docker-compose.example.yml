@@ -1,0 +1,120 @@
+# ──────────────────────────────────────────────────────────────────────────
+# Aira Infra — DEVELOPMENT stack (templated reference)
+#
+# A local, single-host approximation of the Aira data plane: Postgres
+# (pgvector for CognitiveX memory embeddings), Redis, MinIO, a stub payment/FX
+# gateway, the API, and the SPA/landing surfaces.
+#
+# Usage:  cp .env.example .env  &&  docker compose -f docker-compose.example.yml up -d
+#
+# All inline secrets are pulled from .env via ${VAR} — no literals here.
+# The `api`, `web`, and `landing` services reference build contexts that live
+# in the application repos (not this infra repo); leave them commented or point
+# them at your checkout. This stack is documentation of the *shape* of the
+# system, not a turnkey image set.
+# ──────────────────────────────────────────────────────────────────────────
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+      POSTGRES_DB: aira
+    ports:
+      - "5555:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server /usr/local/etc/redis/redis.conf
+    ports:
+      - "6379:6379"
+    volumes:
+      - ./redis.conf:/usr/local/etc/redis/redis.conf:ro
+
+  minio:
+    image: minio/minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-changeme}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - miniodata:/data
+
+  # In-country Rial/Toman payment + FX gateway. Shipped here as a STUB so the
+  # dev stack runs without real banking credentials. In production this is
+  # replaced by your live gateway sidecar.
+  payment-gw:
+    # build:
+    #   context: ../aira-api/services/payment-gw
+    #   dockerfile: Dockerfile
+    image: aira/payment-gw:stub
+    ports:
+      - "3001:3001"
+    environment:
+      GATEWAY_PORT: "3001"
+      GATEWAY_SECRET: ${ICB_GATEWAY_SECRET:-changeme}
+      GATEWAY_MODE: stub
+
+  api:
+    # The API image is built in the application repo (aira-api), not here.
+    # build:
+    #   context: ../aira-api/apps/api
+    #   dockerfile: Dockerfile
+    image: aira/api:dev
+    ports:
+      - "8000:8000"
+    environment:
+      ICB_DATABASE_URL: ${ICB_DATABASE_URL:-postgresql://postgres:changeme@postgres:5432/aira}
+      ICB_REDIS_URL: ${ICB_REDIS_URL:-redis://redis:6379/0}
+      ICB_JWT_SECRET: ${ICB_JWT_SECRET:-changeme-generate-a-long-random-secret}
+      ICB_MINIO_ENDPOINT: ${ICB_MINIO_ENDPOINT:-minio:9000}
+      ICB_OPENROUTER_API_KEY: ${ICB_OPENROUTER_API_KEY:-}
+      ICB_OPENAI_API_KEY: ${ICB_OPENAI_API_KEY:-}
+      ICB_ANTHROPIC_API_KEY: ${ICB_ANTHROPIC_API_KEY:-}
+      ICB_IMAGE_GENERATION_PROVIDER: ${ICB_IMAGE_GENERATION_PROVIDER:-openrouter}
+      ICB_KAVENEGAR_API_KEY: ${ICB_KAVENEGAR_API_KEY:-}
+      # ── Geo-block-aware egress (see docs/geo-routing.md) ──
+      # Pass through the host's proxy env so OUT-OF-REGION API calls
+      # (foreign model gateways, search, STT) can route through an
+      # out-of-country proxy. Empty default means "direct". In-country
+      # endpoints (payment/FX) MUST stay in NO_PROXY so they connect
+      # directly — foreign proxies are geo-blocked from them.
+      HTTPS_PROXY: ${HTTPS_PROXY:-}
+      HTTP_PROXY: ${HTTP_PROXY:-}
+      NO_PROXY: ${NO_PROXY:-localhost,127.0.0.1,postgres,redis,minio,payment-gw}
+      ICB_GATEWAY_URL: ${ICB_GATEWAY_URL:-http://payment-gw:3001}
+      ICB_GATEWAY_SECRET: ${ICB_GATEWAY_SECRET:-changeme}
+    depends_on:
+      - postgres
+      - redis
+      - minio
+      - payment-gw
+
+  web:
+    # SPA chat app (built in the application repo).
+    # build:
+    #   context: ../aira-web
+    #   dockerfile: Dockerfile
+    image: aira/web:dev
+    ports:
+      - "5173:80"
+    depends_on:
+      - api
+
+  landing:
+    # Next.js static-export marketing site (built in the application repo).
+    # build:
+    #   context: ../aira-landing
+    #   dockerfile: Dockerfile
+    image: aira/landing:dev
+    ports:
+      - "3000:80"
+
+volumes:
+  pgdata:
+  miniodata:

@@ -1,0 +1,34 @@
+# systemd unit for AiraCode-on-the-Web (the Next.js sessions UI, :3030).
+#
+# Install:
+#   cp systemd/airacode-web.service /etc/systemd/system/
+#   systemctl daemon-reload && systemctl enable --now airacode-web
+#
+# Build before first start:
+#   cd /opt/airacode-web && npm install && npm run build
+
+[Unit]
+Description=AiraCode-on-the-Web (Next.js, :3030)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=aira
+WorkingDirectory=/opt/airacode-web
+Environment=NODE_ENV=production
+Environment=PORT=3030
+# Public API base the web app calls — point at your app surface.
+Environment=NEXT_PUBLIC_AIRA_API_BASE=https://app.airachat.ir/api
+ExecStart=/usr/local/bin/npm run start
+Restart=on-failure
+RestartSec=5s
+StandardOutput=journal
+StandardError=journal
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=false
+
+[Install]
+WantedBy=multi-user.target

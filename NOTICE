@@ -1,0 +1,13 @@
+Aira Infra — reference Iran-edge infrastructure for Aira / AiraChat.
+Copyright 2026 AiraChat / Aira Inc.
+
+Licensed under the Apache License, Version 2.0 (the "License").
+You may obtain a copy of the License at https://www.apache.org/licenses/LICENSE-2.0
+
+All trademarks, service marks, and trade names ("Aira", "AiraChat", "AiraCode",
+"CognitiveX", "CogX", "Aira Orb") are the property of their respective owners.
+
+This repository is a TEMPLATED and FULLY SCRUBBED reference. It contains no
+secrets, no real origin hosts, no API keys, and no application or proprietary
+cognition-engine (CognitiveX / CogX) source. All sensitive values are replaced
+with placeholders such as <YOUR_ORIGIN_HOST>, <YOUR_DOMAIN>, and <ARVAN_API_KEY>.

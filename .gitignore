@@ -1,0 +1,40 @@
+# ── Secrets & env ─────────────────────────────────────────────
+# This repo is PUBLIC. Never commit a real .env, key, or origin target.
+.env
+.env.*
+!.env.example
+*.env
+!*.env.example
+
+# ── Deploy targets (real values; keep only the .example siblings) ─
+deploy/targets/origin-ssh
+deploy/targets/egress-proxy
+deploy/targets/arvan-write-key
+deploy/targets/cogix-src
+deploy/targets/ssh-extra-args
+
+# ── TLS / cert material ───────────────────────────────────────
+*.crt
+*.key
+*.pem
+*.p12
+*.pfx
+nginx/ssl/
+
+# ── Cloud credentials ─────────────────────────────────────────
+gcloud-adc.json
+*-adc.json
+*.serviceaccount.json
+
+# ── Runtime / data ────────────────────────────────────────────
+backups/
+data/
+pgdata/
+miniodata/
+
+# ── Tooling noise ─────────────────────────────────────────────
+node_modules/
+__pycache__/
+*.py[cod]
+.DS_Store
+*.log

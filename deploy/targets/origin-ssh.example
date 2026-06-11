@@ -1,0 +1,4 @@
+# Copy to deploy/targets/origin-ssh (gitignored). One non-comment line:
+#   user@host
+# This is the SSH target of YOUR origin host. Never commit the real value.
+user@your-origin-host

@@ -1,0 +1,8 @@
+# Copy to deploy/targets/egress-proxy (gitignored). One non-comment line:
+#   http://host:port   (or socks5://host:port)
+#
+# Out-of-country egress proxy used ON the origin during pip/uv installs when
+# PyPI/GitHub are unreachable directly. Leave empty for direct. This is only
+# for FOREIGN endpoints — in-country payment/FX must go direct (NO_PROXY).
+# See docs/geo-routing.md.
+<EGRESS_PROXY_URL>

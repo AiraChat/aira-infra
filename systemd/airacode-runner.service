@@ -1,0 +1,32 @@
+# systemd unit for the AiraCode Sessions runner — executes queued coding
+# sessions dispatched from the AiraCode CLI / web UI.
+#
+# Install:
+#   cp systemd/airacode-runner.service /etc/systemd/system/
+#   systemctl daemon-reload && systemctl enable --now airacode-runner
+
+[Unit]
+Description=AiraCode Sessions runner — executes queued coding sessions
+After=postgresql.service network-online.target aira-api.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=aira
+WorkingDirectory=/opt/aira
+EnvironmentFile=/opt/aira/aira-api.env
+# PYTHONPATH so the runner can import the sessions package AND the runner
+# package itself (which lives alongside the app tree).
+Environment=PYTHONPATH=/opt/aira:/opt/aira/apps/api/src
+ExecStart=/opt/aira/apps/api/.venv/bin/python -m airacode_runner.main
+Restart=on-failure
+RestartSec=5s
+StandardOutput=journal
+StandardError=journal
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=false
+
+[Install]
+WantedBy=multi-user.target
